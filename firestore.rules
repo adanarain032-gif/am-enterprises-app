@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -8,29 +9,38 @@ service cloud.firestore {
     }
 
     function isOwner() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "owner";
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner';
     }
 
-    function isManager() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "manager";
-    }
-
-    function isSalesman() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "salesman";
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['owner', 'manager'];
     }
 
     match /users/{userId} {
       allow read: if signedIn() &&
         (request.auth.uid == userId || isOwner());
+      allow write: if isOwner();
+    }
 
-      allow create, update, delete: if isOwner();
+    match /transactions/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /salesmen/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if isOwner();
+    }
+
+    match /settings/{id} {
+      allow read, write: if isAdmin();
     }
 
     match /{document=**} {
-      allow read, write: if isOwner() || isManager();
+      allow read, write: if false;
     }
   }
 }
